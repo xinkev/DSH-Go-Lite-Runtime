@@ -2,5 +2,6 @@
 .cache/
 .work/
 out/
+out-tawcroot/
 *.log
 __pycache__/
