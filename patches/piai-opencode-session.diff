@@ -1,0 +1,30 @@
+--- a/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
++++ b/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
+@@ -513,6 +513,15 @@
+         thinkingBudgets: options?.thinkingBudgets,
+     });
+ };
++/** Endpoints that key their cache on `x-opencode-session` (OpenCode Go, Zen). */
++function isOpenCodeEndpoint(baseUrl) {
++    try {
++        return /(^|\.)opencode\.ai$/i.test(new URL(String(baseUrl)).host);
++    }
++    catch {
++        return false;
++    }
++}
+ function createClient(model, context, apiKey, optionsHeaders, identity, fetch, sessionId, compat = getCompat(model)) {
+     const headers = { ...getIdentityHeaders(model, identity), ...model.headers };
+     if (model.provider === "github-copilot") {
+@@ -534,6 +543,11 @@
+             headers["x-client-request-id"] = sessionId;
+             headers["x-session-affinity"] = sessionId;
+         }
++    }
++    // OpenCode's gateways route and cache by a per-conversation session id;
++    // without it every request is a cache miss.
++    if (sessionId && isOpenCodeEndpoint(model.baseUrl)) {
++        headers["x-opencode-session"] = sessionId;
+     }
+     // Merge options headers last so they can override defaults
+     if (optionsHeaders) {
