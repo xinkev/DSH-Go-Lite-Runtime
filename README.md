@@ -1,9 +1,56 @@
-# DSH Go Lite runtime releases
+# DSH Go Lite runtime
 
-Release assets for the Linux runtime that the dsh-Go Android app downloads on first run.
-The app APK does not contain the runtime; this repository does.
+The Linux runtime the dsh-Go phone app runs inside PRoot, plus the releases it downloads.
+This repository is the runtime's home: the build recipe, the engine patches, the optional
+layers and the publisher. The phone APK contains none of it.
 
-## What this repository holds
+## Source layout
+
+| Path | What it is |
+| --- | --- |
+| `build-runtime.sh` | Build entry: Ubuntu base + Node.js + patched DSH, per ABI, on an x86_64 Linux host |
+| `lib/` | Build recipe (`rtbuild.py`, `android_recipe.py`, input locks and hashes) |
+| `patches/` | Engine patches and `pins.json` (each DSH version is pinned to a vetted patch set) |
+| `bridge/dsh-go-bridge/` | App <-> engine HTTP bridge installed into the DSH tree |
+| `direct/`, `boot/`, `media/`, `provider-discovery/`, `session-deletion/`, `tawcroot/` | Launch overlays and engine-side helpers |
+| `ohos/` | HarmonyOS on-device engine: Node host, virtual processes, lifecycle, composition |
+| `ios/` | iOS guest, host and image pieces (separate from the Android runtime) |
+| `tests/` | Node and Python tests for the bridge, the patches and the build inputs |
+| `tools/` | Benchmarks and fixtures used while tuning the runtime |
+| `locks/` | Locked npm input trees per DSH version |
+| `release/` | Publisher: release manifest, notes and upload |
+| `out/` | Build output (not tracked); `out/<abi>/assets/runtime/` is what gets released |
+
+## Building
+
+```bash
+RUNTIME_LAYERS=1 ./build-runtime.sh arm64-v8a   # about 10 minutes in an x86_64 Linux container
+# -> out/arm64-v8a/assets/runtime/{manifest.json,base-*.tar.xz,engine-*.tar.xz,office-*.tar.xz}
+```
+
+`RUNTIME_PRUNE` drops optional npm modules (default: `sherpa`). Office is split into its own
+optional layer. The build verifies every input against the locks in `lib/` and
+`patches/pins.json`, and refuses an unvetted DSH version.
+
+Check a host tree without a device:
+
+```bash
+./test-host.sh                     # end to end inside the staged tree
+node --test tests/*.test.mjs       # bridge and patch tests
+```
+
+## Publishing
+
+```bash
+release/publish-release.sh --dry-run out/arm64-v8a/assets/runtime
+release/publish-release.sh out/arm64-v8a/assets/runtime --latest
+```
+
+The publisher rewrites the build manifest into the release shape, verifies every file's
+sha256 and byte size, writes `SHA256SUMS` and the release notes, and creates the tag with
+`gh`. It stores no credentials and never commits or pushes.
+
+## Releases
 
 Only release assets and the scripts that publish them. Every release is a git tag whose name
 is the runtime version, with these files attached:
@@ -112,51 +159,6 @@ explicitly; do not guess from field presence.
 Base reuse is keyed by `upgrade.baseId` / `baseCompatibility`: when an installed base has the
 same `baseId`, an engine-only update may download and apply just the engine layer. Any other
 change, or any doubt, reinstalls both required layers atomically.
-
-## Publishing a release
-
-Build with layers (about 10 minutes in an x86_64 Linux container; no device required):
-
-```bash
-RUNTIME_LAYERS=1 python3 -I runtime/build-runtime.sh arm64-v8a
-# artifacts: runtime/out/arm64-v8a/assets/runtime/
-```
-
-Dry-run first, then publish:
-
-```bash
-runtime-release/publish-release.sh --dry-run runtime/out/arm64-v8a/assets/runtime
-runtime-release/publish-release.sh runtime/out/arm64-v8a/assets/runtime
-# first-run default: add --latest (publish in version order)
-```
-
-The script runs, with no credentials stored in it:
-
-```bash
-gh release create "<runtimeVersion>" --repo xinkev/DSH-Go-Lite-Runtime --title "Runtime <runtimeVersion>" \
-  --notes-file "<staging>/RELEASE_NOTES.md" \
-  "<staging>/manifest.json" "<staging>/base-arm64-v8a.tar.xz" \
-  "<staging>/engine-arm64-v8a.tar.xz" "<staging>/office-arm64-v8a.tar.xz" \
-  "<staging>/SHA256SUMS"
-```
-
-`gh` reads its own login or `GH_TOKEN`; the script never commits, pushes, or creates the repo.
-Office is uploaded only when the build produced it (the script reads `files` from the generated
-manifest).
-
-### One-time repository bootstrap
-
-Run these once, from the dsh-Go checkout, if the repository does not exist yet:
-
-```bash
-mkdir -p ~/projects/dsh-go-lite-runtime
-cp -R runtime-release/. ~/projects/dsh-go-lite-runtime/
-cd ~/projects/dsh-go-lite-runtime
-git init -b main
-git add README.md publish-release.sh release-manifest.py
-git commit -m "runtime: scaffold the release repo"
-gh repo create xinkev/DSH-Go-Lite-Runtime --public --source=. --remote=origin --push
-```
 
 ## Expected app flow
 
