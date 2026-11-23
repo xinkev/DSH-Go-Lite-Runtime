@@ -1,8 +1,12 @@
 # DSH Go Lite runtime
 
-The Linux runtime the dsh-Go phone app runs inside PRoot, plus the releases it downloads.
-This repository is the runtime's home: the build recipe, the engine patches, the optional
-layers and the publisher. The phone APK contains none of it.
+The engine runtime the DSH Go Lite phone app runs inside PRoot: Ubuntu, Node.js and a patched
+DeepSeek Harness, packed as layers the app downloads and installs. This repository is its
+home — the build recipe, the engine patches, the optional layers and the publisher. The app
+repository includes it as the `runtime/` submodule; the APK ships none of it.
+
+This is not the app: no Flutter code, no UI, no APK. It only produces the runtime the app
+installs.
 
 ## Source layout
 
@@ -28,9 +32,9 @@ RUNTIME_LAYERS=1 ./build-runtime.sh arm64-v8a   # about 10 minutes in an x86_64 
 # -> out/arm64-v8a/assets/runtime/{manifest.json,base-*.tar.xz,engine-*.tar.xz,office-*.tar.xz}
 ```
 
-`RUNTIME_PRUNE` drops optional npm modules (default: `sherpa`). Office is split into its own
-optional layer. The build verifies every input against the locks in `lib/` and
-`patches/pins.json`, and refuses an unvetted DSH version.
+`RUNTIME_PRUNE` drops optional npm modules the app does not use (default: `sherpa`, the
+voice models). Office is split into its own optional layer. The build verifies every input
+against the locks in `lib/` and `patches/pins.json`, and refuses an unvetted DSH version.
 
 Check a host tree without a device:
 
@@ -187,3 +191,9 @@ change, or any doubt, reinstalls both required layers atomically.
 - Error codes for schema/major mismatch, checksum mismatch, truncated download, and
   out-of-space.
 - Provenance beyond `SHA256SUMS`: the sums come from the same release and are not signed.
+
+## Licence
+
+AGPL-3.0, the same as the DSH Go Lite app; see [LICENSE](LICENSE). DeepSeek Harness keeps its
+own licence; this repository carries only the build recipe, the patches and the published
+runtime files.
